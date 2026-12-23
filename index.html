@@ -2,9 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>やまあいチルタイマー</title>
-<meta name="claude:search" content="スマホ向けの小さな癒しウィジェット。山あいの湖と集落の一日が、朝から夜へゆっくりめぐる。数字もアラームもないチルタイマー。空をなぞると時が動き、水面・家・小舟・空にさわると魚や灯りや鳥が応える。もう一つの場所は、大きな窓と配信用のPCデスク、本棚、コーヒーのある書割風の部屋で、女の子が作業している。ローファイ風BGM、水音、焚き火、虫の声、雨、風、鈴を好みに混ぜられ、音と光がゆっくり消えるおやすみモードもある。ambient chill widget, relaxing lake scene.">
+<meta name="claude:search" content="スマホ向けの小さな癒しウィジェット。山あいの湖と集落の一日が、朝から夜へゆっくりめぐる。数字もアラームもないチルタイマー。空をなぞると時が動き、水面・家・小舟・空にさわると魚や灯りや鳥が応える。もう一つの場所は、夜ふけの横長の部屋。大きな窓、配信用のPCデスク、本棚、眠る猫、コーヒーとキャンドルがあり、全画面でも眺められる。ローファイ風BGM、水音、焚き火、虫の声、雨、風、鈴を好みに混ぜられ、音と光がゆっくり消えるおやすみモードもある。ambient chill widget, relaxing lake scene.">
 <meta name="theme-color" content="#2b2c4c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -40,14 +40,30 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:#ffd9a0}
 .pick button,.close{flex:1;background:#ffffff1f}
 .close{width:100%;margin-top:14px}
 #veil{position:fixed;inset:0;background:#04060d;opacity:0;pointer-events:none;transition:opacity 1.2s}
+body.room #scene{width:min(100%,1120px,118vh);aspect-ratio:16/9;border-radius:22px}
+#panel{display:flex;flex-direction:column;align-items:center;gap:16px;width:min(100%,380px)}
+.head #full{grid-column:1;justify-self:start}
+#menu,#m-1{display:none}
+body.room #m-1{display:block}
+body.wide main{padding:0}
+body.wide #scene{position:fixed;inset:0;margin:auto;width:100vw;height:100dvh;aspect-ratio:auto;border-radius:0;box-shadow:none;touch-action:none}
+body.wide #panel{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:12px;width:380px;max-width:calc(100% - 24px);max-height:calc(100% - 72px);overflow-y:auto;padding:12px;gap:10px;border-radius:26px;background:#161a36e6;display:none}
+body.wide.open #panel{display:flex}
+body.wide #hint{display:none}
+body.wide #menu{display:block;position:fixed;top:12px;right:max(12px,env(safe-area-inset-right));padding:0 18px;font-size:14px;background:#161a3699;color:#ffffffd9}
+@media (orientation:portrait){body.wide #scene{height:auto;aspect-ratio:16/9}}
+@media (orientation:landscape) and (max-height:540px){body:not(.room) main{flex-direction:row;gap:28px}body:not(.room) #scene{width:auto;height:calc(100vh - 32px);flex:none}}
 :focus-visible{outline:3px solid #ffd9a0;outline-offset:3px}
 </style>
 </head>
 <body>
 <main>
 <canvas id="scene" tabindex="0" role="img" aria-label="山あいの湖と集落の風景。左右キーで時を動かし、Enterで水面にふれます"></canvas>
-<div class="head"><h1 id="phase">夕暮れ</h1><button id="move">部屋へ</button></div>
+<button id="menu" aria-expanded="false">メニュー</button>
+<div id="panel">
+<div class="head"><button id="full" hidden>全画面</button><h1 id="phase">夕暮れ</h1><button id="move">部屋へ</button></div>
 <div class="modes" role="group" aria-label="時の流れ">
+<button id="m-1" data-m="-1">夜ふけ</button>
 <button id="m10" data-m="10">10分で一日</button>
 <button id="m3" data-m="3">3分で一日</button>
 <button id="m0" data-m="0">いまの時刻</button>
@@ -58,6 +74,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:#ffd9a0}
 <button id="rest" aria-pressed="false">おやすみ</button>
 </div>
 <p id="hint">空をなぞると時が動きます<br>水面、家、小舟、空にもさわれます</p>
+</div>
 </main>
 <dialog id="mix" aria-labelledby="mixh">
 <h2 id="mixh">音の調整</h2>
@@ -106,8 +123,9 @@ const palette=t=>{
   return [1,2,3,4].map(n=>mix(a[n],b[n],k));
 };
 
+let place='lake',room=null;
 const themeTag=document.querySelector('meta[name=theme-color]');let tint=0;
-let W=0,H=0,L=0,dpr=1,ridges=[],trees=[];
+let W=0,H=0,L=0,cw=0,ch=0,dpr=1,oz=1,ridges=[],trees=[];
 const month=new Date().getMonth()+1;
 const season=month<3||month>11?'snow':month<6?'petal':month<9?'firefly':'leaf';
 const stars=Array.from({length:70},(_,i)=>({x:rnd(i),y:rnd(i+99)*.8,r:.5+rnd(i+200)*.9,s:rnd(i+300)*TAU}));
@@ -126,8 +144,9 @@ const ridgeY=(l,x)=>{
 function resize(){
   const w=cv.clientWidth,h=cv.clientHeight;
   if(!w)return;
-  dpr=Math.min(devicePixelRatio||1,2);W=w;H=h;L=Math.round(H*.67);
-  cv.width=W*dpr;cv.height=H*dpr;off.width=W*dpr;off.height=L*dpr;
+  skyAt=-9;cw=w;ch=h;dpr=Math.min(devicePixelRatio||1,2,place==='room'?Math.max(1,Math.sqrt(1.5e6/(w*h))):2);
+  if(place==='room'){W=560;H=430;oz=Math.max(h/900,w/2000)*1.42*dpr}else{W=w;H=h;oz=dpr}
+  L=Math.round(H*.67);cv.width=w*dpr;cv.height=h*dpr;off.width=W*oz;off.height=L*oz;
   ridges=LAYERS.map(l=>{
     const p=new Path2D();p.moveTo(-2,L);
     for(let x=-2;x<=W+2;x+=2)p.lineTo(x,ridgeY(l,x/W)*H);
@@ -238,21 +257,27 @@ function upper(c,t,s,P){
 }
 
 let rings=[],birds=[],shoots=[],fish=[],dips=0,boat={x:.3,to:.3,wake:0};
-const MODE='chill-mode';
-let mode=10,saved=null;try{saved=localStorage.getItem(MODE)}catch{}
-if(['0','3','10'].includes(saved))mode=+saved;
+const MODES={lake:['chill-mode',10],room:['chill-mode-room',-1]};   // 場所ごとの保存名と初期値
+let mode=10;
+function loadMode(){
+  const [key,first]=MODES[place];let v=null;try{v=localStorage.getItem(key)}catch{}
+  mode=['0','3','10'].includes(v)?+v:first;
+}
 let clock=17.7,drift=0,held=false,last=performance.now(),drawn=0,age=0,label='';
 const wrap=t=>((t%24)+24)%24;
 const nowHour=()=>{const d=new Date();return d.getHours()+d.getMinutes()/60+d.getSeconds()/3600};
 let sleep=null;
-const hour=()=>sleep?wrap(sleep.from+sleep.dist*smooth(0,40,(Date.now()-sleep.at)/1000)):wrap(mode?clock:nowHour()+drift);
-function shift(h){if(sleep)sleep.from+=h;else if(mode)clock=wrap(clock+h);else drift+=h}
+// 夜ふけ: 23時半から2時半のあいだを、40分かけて行き来する
+const anchor=()=>mode<0?1+1.5*Math.sin(Date.now()/1000*TAU/2400):nowHour();
+const hour=()=>sleep?wrap(sleep.from+sleep.dist*smooth(0,40,(Date.now()-sleep.at)/1000)):wrap(mode>0?clock:anchor()+drift);
+const settle=h=>{if(mode>0)clock=h;else drift=((h-anchor()+36)%24)-12};
+function shift(h){if(sleep)sleep.from+=h;else if(mode>0)clock=wrap(clock+h);else drift+=h}
 
 function frame(now,force){
   if(!W)return;
   const dt=Math.min(1,(now-last)/1000);last=now;
-  if(mode&&!held&&!sleep)clock=wrap(clock+dt*24/(mode*60));
-  if(!mode&&!held)drift*=Math.exp(-dt*.9);
+  if(mode>0&&!held&&!sleep)clock=wrap(clock+dt*24/(mode*60));
+  if(mode<1&&!held)drift*=Math.exp(-dt*(mode?.25:.9));
   if(!force&&now-drawn<(calm.matches?1000:30))return;
   drawn=now;
   if(!calm.matches)age+=dt;
@@ -291,13 +316,13 @@ function fliers([top,,,near],real){
     g.strokeStyle=q;g.beginPath();g.moveTo(x,y);g.lineTo(x+W*.17,y-H*.05);g.stroke();
   }
 }
-let place='lake',room=null;
+let skyAt=-9;
 function draw(t,s,real){
   const P=palette(t),[top,low,,near]=P;
   const night=t>12?smooth(18.2,20.5,t):1-smooth(4.3,6,t);
-  o.setTransform(dpr,0,0,dpr,0,0);upper(o,t,s,P);
+  if(place!=='room'||held||!(Math.abs(real-skyAt)<.12)){skyAt=real;o.setTransform(oz,0,0,oz,0,0);upper(o,t,s,P)}
   g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;
-  if(place==='room')room.draw({t,s,real,P,w:W,h:H,night,asleep:!!sleep,music:on&&vol.bgm>0,outside:v=>{
+  if(place==='room')room.draw({t,s,real,P,w:cw,h:ch,dpr,night,asleep:!!sleep,outside:v=>{
     g.save();g.translate(v.x,v.y);g.scale(v.k,v.k);
     g.drawImage(off,0,0,W,L);
     const q=g.createLinearGradient(0,L,0,L*1.15);q.addColorStop(0,css(mix(low,near,.35)));q.addColorStop(1,css(mix(top,near,.4)));
@@ -440,17 +465,6 @@ function chime(v=.13){
   const f=NOTES[Math.floor(Math.random()*NOTES.length)];tone([[f,v,4],[f*2.76,v*.22,1.6]],chan.bell);
 }
 const knock=()=>{if(on)tone([[196,.1,.25],[392,.04,.12]],master)};
-function hum(){   // 鼻歌: BGMと同じ調の短いひとふし
-  if(!on)return;
-  const tune=[[76,79,76,74,72],[72,74,76,79,76],[79,76,74,72,69]][Math.floor(Math.random()*3)];let t=ac.currentTime+.05;
-  const f=ac.createBiquadFilter(),out=ac.createGain();f.type='lowpass';f.frequency.value=950;f.Q.value=1.5;out.gain.value=.17;f.connect(out).connect(master);
-  tune.forEach((n,i)=>{
-    const len=i===4?1.1:.42,w=ac.createOscillator(),a=ac.createGain(),l=ac.createOscillator(),d=ac.createGain(),hz=440*2**((n-69)/12);
-    w.type='triangle';w.frequency.setValueAtTime(hz*.97,t);w.frequency.exponentialRampToValueAtTime(hz,t+.08);l.frequency.value=5.2;d.gain.value=hz*.007;l.connect(d).connect(w.frequency);
-    a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(1,t+.09);a.gain.setValueAtTime(1,t+len*.6);a.gain.linearRampToValueAtTime(0,t+len+.06);
-    w.connect(a).connect(f);w.start(t);l.start(t);w.stop(t+len+.1);l.stop(t+len+.1);t+=len;
-  });
-}
 function splash(late=0){
   if(!on)return;
   const t=ac.currentTime+late,n=Math.floor(ac.sampleRate*.5),buf=ac.createBuffer(1,n,ac.sampleRate),s=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain();
@@ -518,7 +532,7 @@ function rest(min){
 function finish(){if(!sleep)return;sleep.done=true;setSound(false);lock?.release()}
 function wake(){
   const h=hour();sleep=null;clearTimeout(done);
-  if(mode)clock=h;else drift=((h-nowHour()+36)%24)-12;
+  settle(h);
   sleepSound();$('rest').setAttribute('aria-pressed','false');$('rest').textContent='おやすみ';shade();hold();
 }
 function shade(){
@@ -556,40 +570,57 @@ cv.onpointermove=e=>{
   if(!down)return;
   if(!down.moved&&Math.abs(e.offsetX-down.x)>8){down.moved=true;held=!down.boat;down.p=e.offsetX;cv.setPointerCapture(e.pointerId)}
   if(down.moved&&down.boat)boat.to=clamp(e.offsetX/W,.12,.85);
-  else if(down.moved){shift((e.offsetX-down.p)/W*12);room.push(e.offsetX-down.p);down.p=e.offsetX}
+  else if(down.moved){shift((e.offsetX-down.p)/cw*12);room.push(e.offsetX-down.p);down.p=e.offsetX}
 };
 cv.onpointerup=()=>{if(down&&!down.moved)touch(down.x,down.y);down=null;held=false};
 cv.onpointercancel=()=>{down=null;held=false};
 cv.onkeydown=e=>{
   const k={ArrowLeft:-.5,ArrowRight:.5}[e.key];
   if(k){shift(k);e.preventDefault()}
-  else if(e.key==='Enter'||e.key===' '){touch(W*.6,L+(H-L)*.5);e.preventDefault()}
+  else if(e.key==='Enter'||e.key===' '){if(place==='room')room.lamp();else touch(W*.6,L+(H-L)*.5);e.preventDefault()}
 };
-room=makeRoom({g,css,mix,clamp,smooth,rnd,glow,sound:{chime,knock,hum}});
+room=makeRoom({g,css,mix,clamp,smooth,rnd,glow,sound:{chime,knock}});
 const PLACES={
   lake:['部屋へ','空をなぞると時が動きます<br>水面、家、小舟、空にもさわれます','山あいの湖と集落の風景。左右キーで時を動かし、Enterで水面にふれます'],
-  room:['湖畔へ','横になぞると時が動きます<br>女の子、灯り、PC、猫、カーテンなどにさわれます','大きな窓のある部屋で、女の子が配信用のPCデスクに向かっています。本棚と、コーヒーののったテーブルがあります。左右キーで時を動かし、Enterで椅子をゆらします']
+  room:['湖畔へ','スマホを横にすると大きく見られます<br>灯り、PC、猫、本、カーテンなどにさわれます','夜ふけの横長の部屋。大きな窓の外に山あいの集落が見え、右に配信用のPCデスク、左に本棚、手前にコーヒーののったテーブルがあります。左右キーで時を動かし、Enterでデスクランプをつけたり消したりします']
 };
 function show(next){
   if(!PLACES[next])return;
   place=next;birds=[];shoots=[];
   const [go,hint,says]=PLACES[place];$('move').textContent=go;$('hint').innerHTML=hint;cv.setAttribute('aria-label',says);
+  document.body.classList.toggle('room',place==='room');loadMode();paint();layout();resize();
 }
-$('move').onclick=()=>{
-  const next=place==='lake'?'room':'lake';try{localStorage.setItem('chill-place',next)}catch{}
-  cv.style.opacity=0;setTimeout(()=>{show(next);cv.style.opacity=1},250);
+// 部屋は、横向きのスマホか全画面のとき画面いっぱいに
+const flat=matchMedia('(orientation:landscape) and (max-height:540px)'),root=document.documentElement;
+function layout(){
+  const full=!!document.fullscreenElement,wide=place==='room'&&(flat.matches||full);
+  document.body.classList.toggle('wide',wide);if(!wide)menu(false);
+  $('full').hidden=place!=='room'||!document.fullscreenEnabled;$('full').textContent=full?'もどす':'全画面';
+}
+function menu(open){document.body.classList.toggle('open',open);$('menu').textContent=open?'とじる':'メニュー';$('menu').setAttribute('aria-expanded',open)}
+$('menu').onclick=()=>menu(!document.body.classList.contains('open'));
+$('full').onclick=async()=>{
+  try{
+    if(document.fullscreenElement)return await document.exitFullscreen();
+    await root.requestFullscreen({navigationUI:'hide'});await screen.orientation?.lock?.('landscape');
+  }catch{}
 };
-try{show(localStorage.getItem('chill-place'))}catch{}
+document.addEventListener('fullscreenchange',layout);flat.addEventListener('change',layout);
+$('move').onclick=()=>{
+  const next=place==='lake'?'room':'lake',h=hour();if(document.fullscreenElement)document.exitFullscreen();try{localStorage.setItem('chill-place',next)}catch{}
+  cv.style.opacity=0;setTimeout(()=>{show(next);if(mode>0)clock=h;cv.style.opacity=1},250);
+};
 const modes=[...document.querySelectorAll('[data-m]')];
 const paint=()=>modes.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===mode));
 modes.forEach(b=>b.onclick=()=>{
   if(sleep)wake();
   const h=hour();mode=+b.dataset.m;
-  if(mode)clock=h;else drift=((h-nowHour()+36)%24)-12;
-  try{localStorage.setItem(MODE,mode)}catch{}
+  settle(h);
+  try{localStorage.setItem(MODES[place][0],mode)}catch{}
   paint();
 });
-paint();
+let first='lake';try{if(localStorage.getItem('chill-place')==='room')first='room'}catch{}
+show(first);
 const ro=new ResizeObserver(resize);ro.observe(cv);
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({clock}));
