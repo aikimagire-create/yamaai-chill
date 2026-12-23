@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>やまあいチルタイマー</title>
-<meta name="claude:search" content="スマホ向けの小さな癒しウィジェット。山あいの湖と集落の一日が、朝から夜へゆっくりめぐる。数字もアラームもないチルタイマー。空をなぞると時が動き、水面・家・小舟・空にさわると魚や灯りや鳥が応える。水音、焚き火、虫の声、雨、風、鈴を好みに混ぜられ、音と光がゆっくり消えるおやすみモードもある。ambient chill widget, relaxing lake scene.">
+<meta name="claude:search" content="スマホ向けの小さな癒しウィジェット。山あいの湖と集落の一日が、朝から夜へゆっくりめぐる。数字もアラームもないチルタイマー。空をなぞると時が動き、水面・家・小舟・空にさわると魚や灯りや鳥が応える。もう一つの場所は、大きな窓と配信用のPCデスク、本棚、コーヒーのある書割風の部屋。水音、焚き火、虫の声、雨、風、鈴を好みに混ぜられ、音と光がゆっくり消えるおやすみモードもある。ambient chill widget, relaxing lake scene.">
 <meta name="theme-color" content="#2b2c4c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -14,14 +14,17 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:#fff;font:16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
-main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px 16px}
-canvas{display:block;width:min(100%,380px,56vh);aspect-ratio:1/1.12;border-radius:40px;box-shadow:0 18px 44px #0006;touch-action:pan-y;cursor:pointer;-webkit-tap-highlight-color:transparent}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px}
+canvas{display:block;width:min(100%,380px,52vh);transition:opacity .25s;aspect-ratio:1/1.12;border-radius:40px;box-shadow:0 18px 44px #0006;touch-action:pan-y;cursor:pointer;-webkit-tap-highlight-color:transparent}
 h1{margin:0;font-size:26px;font-weight:500;line-height:1.2}
 p{margin:0;font-size:14px;text-align:center;color:#ffffffd9}
 .modes{display:flex;width:min(100%,380px);padding:4px;border-radius:26px;background:#0003}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;border-radius:22px;-webkit-tap-highlight-color:transparent}
 .modes button{flex:1;font-size:14px;padding:0 4px;white-space:nowrap}
 .modes [aria-pressed=true]{background:#fff;color:#23264a}
+.head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:min(100%,380px)}
+.head button{grid-column:3;justify-self:end;padding:0 18px;font-size:14px;background:#0003}
+.head h1{grid-column:2}
 .acts{display:flex;gap:8px;width:min(100%,380px)}
 .acts button{flex:1;font-size:14px;padding:0 4px;white-space:nowrap;background:#0003}
 .acts [aria-pressed=true]{background:#fff;color:#23264a}
@@ -43,7 +46,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:#ffd9a0}
 <body>
 <main>
 <canvas id="scene" tabindex="0" role="img" aria-label="山あいの湖と集落の風景。左右キーで時を動かし、Enterで水面にふれます"></canvas>
-<h1 id="phase">夕暮れ</h1>
+<div class="head"><h1 id="phase">夕暮れ</h1><button id="move">部屋へ</button></div>
 <div class="modes" role="group" aria-label="時の流れ">
 <button id="m10" data-m="10">10分で一日</button>
 <button id="m3" data-m="3">3分で一日</button>
@@ -54,7 +57,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:#ffd9a0}
 <button id="tune">音の調整</button>
 <button id="rest" aria-pressed="false">おやすみ</button>
 </div>
-<p>空をなぞると時が動きます<br>水面、家、小舟、空にもさわれます</p>
+<p id="hint">空をなぞると時が動きます<br>水面、家、小舟、空にもさわれます</p>
 </main>
 <dialog id="mix" aria-labelledby="mixh">
 <h2 id="mixh">音の調整</h2>
@@ -70,6 +73,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:#ffd9a0}
 <button class="close" id="nightClose">とじる</button>
 </dialog>
 <div id="veil"></div>
+<script src="room.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id), cv=$('scene'), g=cv.getContext('2d');
@@ -254,11 +258,60 @@ function frame(now,force){
   if(!calm.matches)age+=dt;
   draw(hour(),age,now/1000);
 }
+function flakes(s,night){
+  // 季節のかけら
+  for(const m of motes){
+    const sw=Math.sin(s*.6*m.v+m.s);
+    if(season==='firefly'){
+      if(night<=0)continue;
+      const a=night*Math.max(0,Math.sin(s*.8*m.v+m.s*3))**2;
+      glow(g,(m.x+sw*.04)*W,L+(m.y-.35)*D,7,[205,255,130],a);continue;
+    }
+    const y=(m.y+s*(season==='snow'?.022:.018)*m.v)%1*H,x=(((m.x+s*.006*m.v)%1)+sw*.025)*W;
+    g.save();g.translate(x,y);g.rotate(s*.5*m.v+m.s);
+    g.fillStyle=season==='snow'?css([255,255,255],.7):season==='petal'?css([255,205,215],.85):css(m.v>1?[222,110,60]:[230,165,70],.85-.3*night);
+    const r=season==='snow'?1.1*m.v:2.6;
+    g.beginPath();g.ellipse(0,0,r,season==='snow'?r:r*.55,0,0,TAU);g.fill();g.restore();
+  }
+}
+function fliers([top,,,near],real){
+  let q;
+  // 空にふれたときの鳥・流れ星
+  birds=birds.filter(b=>real-b.t<9);
+  g.strokeStyle=css(mix(near,top,.2));g.lineWidth=1.5;g.lineCap='round';
+  for(const b of birds)for(let i=0;i<4;i++){
+    const a=real-b.t,k=a/9,x=b.x+k*W*.8+i*12-(i%2)*4,y=b.y-k*H*.14+[0,7,-6,11][i],f=Math.sin(a*6+i)*2.6;
+    g.globalAlpha=Math.sin(Math.PI*k);g.beginPath();g.moveTo(x-5,y-f);g.quadraticCurveTo(x-2,y-2,x,y);g.quadraticCurveTo(x+2,y-2,x+5,y-f);g.stroke();
+  }
+  g.globalAlpha=1;
+  shoots=shoots.filter(b=>real-b.t<1.3);
+  for(const b of shoots){
+    const k=(real-b.t)/1.3,x=b.x-k*W*.4,y=b.y+k*H*.13;
+    q=g.createLinearGradient(x,y,x+W*.17,y-H*.05);q.addColorStop(0,css([255,255,255],1-k));q.addColorStop(1,css([255,255,255],0));
+    g.strokeStyle=q;g.beginPath();g.moveTo(x,y);g.lineTo(x+W*.17,y-H*.05);g.stroke();
+  }
+}
+let place='lake',room=null;
 function draw(t,s,real){
   const P=palette(t),[top,low,,near]=P;
   const night=t>12?smooth(18.2,20.5,t):1-smooth(4.3,6,t);
   o.setTransform(dpr,0,0,dpr,0,0);upper(o,t,s,P);
   g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;
+  if(place==='room')room.draw({t,s,real,P,w:W,h:H,night,asleep:!!sleep,outside:v=>{
+    g.save();g.translate(v.x,v.y);g.scale(v.k,v.k);
+    g.drawImage(off,0,0,W,L);
+    const q=g.createLinearGradient(0,L,0,L*1.15);q.addColorStop(0,css(mix(low,near,.35)));q.addColorStop(1,css(mix(top,near,.4)));
+    g.fillStyle=q;g.fillRect(0,L,W,H-L);flakes(s,night);fliers(P,real);g.restore();
+  }});
+  else lake(t,s,real,P,night);
+  document.documentElement.style.setProperty('--bg',css(mix(top,[22,24,48],.55)));
+  if(!(tint++%30))themeTag.content='#'+mix(top,[22,24,48],.55).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+  shade();
+  const name=PHASES.find(p=>t<p[0])[1];
+  if(name!==label)$('phase').textContent=label=name;
+}
+function lake(t,s,real,P,night){
+  const [top,low,,near]=P;
   g.drawImage(off,0,0,W,L);
   // 水鏡: 帯ごとにゆらして反転
   const D=H-L,st=2;
@@ -307,39 +360,7 @@ function draw(t,s,real){
     g.fillStyle=css([255,255,255],.7*(1-k));
     for(let i=0;i<5;i++){const q=k*1.6;if(q<1){g.beginPath();g.arc(f.x+(i-2)*q*W*.022,f.y-Math.sin(Math.PI*q)*H*(.03+.012*(i%3)),1.4,0,TAU);g.fill()}}
   }
-  // 季節のかけら
-  for(const m of motes){
-    const sw=Math.sin(s*.6*m.v+m.s);
-    if(season==='firefly'){
-      if(night<=0)continue;
-      const a=night*Math.max(0,Math.sin(s*.8*m.v+m.s*3))**2;
-      glow(g,(m.x+sw*.04)*W,L+(m.y-.35)*D,7,[205,255,130],a);continue;
-    }
-    const y=(m.y+s*(season==='snow'?.022:.018)*m.v)%1*H,x=(((m.x+s*.006*m.v)%1)+sw*.025)*W;
-    g.save();g.translate(x,y);g.rotate(s*.5*m.v+m.s);
-    g.fillStyle=season==='snow'?css([255,255,255],.7):season==='petal'?css([255,205,215],.85):css(m.v>1?[222,110,60]:[230,165,70],.85-.3*night);
-    const r=season==='snow'?1.1*m.v:2.6;
-    g.beginPath();g.ellipse(0,0,r,season==='snow'?r:r*.55,0,0,TAU);g.fill();g.restore();
-  }
-  // 空にふれたときの鳥・流れ星
-  birds=birds.filter(b=>real-b.t<9);
-  g.strokeStyle=css(mix(near,top,.2));g.lineWidth=1.5;g.lineCap='round';
-  for(const b of birds)for(let i=0;i<4;i++){
-    const a=real-b.t,k=a/9,x=b.x+k*W*.8+i*12-(i%2)*4,y=b.y-k*H*.14+[0,7,-6,11][i],f=Math.sin(a*6+i)*2.6;
-    g.globalAlpha=Math.sin(Math.PI*k);g.beginPath();g.moveTo(x-5,y-f);g.quadraticCurveTo(x-2,y-2,x,y);g.quadraticCurveTo(x+2,y-2,x+5,y-f);g.stroke();
-  }
-  g.globalAlpha=1;
-  shoots=shoots.filter(b=>real-b.t<1.3);
-  for(const b of shoots){
-    const k=(real-b.t)/1.3,x=b.x-k*W*.4,y=b.y+k*H*.13;
-    q=g.createLinearGradient(x,y,x+W*.17,y-H*.05);q.addColorStop(0,css([255,255,255],1-k));q.addColorStop(1,css([255,255,255],0));
-    g.strokeStyle=q;g.beginPath();g.moveTo(x,y);g.lineTo(x+W*.17,y-H*.05);g.stroke();
-  }
-  document.documentElement.style.setProperty('--bg',css(mix(top,[22,24,48],.55)));
-  if(!(tint++%30))themeTag.content='#'+mix(top,[22,24,48],.55).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
-  shade();
-  const name=PHASES.find(p=>t<p[0])[1];
-  if(name!==label)$('phase').textContent=label=name;
+  flakes(s,night);fliers(P,real);
 }
 
 // 音: すべてその場で合成し、ループで流す
@@ -497,6 +518,11 @@ const homeAt=(x,y)=>y>L-H*.12&&y<L+2?HOUSES.map(([c],i)=>[Math.abs(x-c*W),i]).fi
 const onBoat=(x,y)=>Math.abs(x-boat.x*W)<W*.13&&Math.abs(y-(L+(H-L)*.43))<H*.075;
 function touch(x,y){
   const t=performance.now()/1000,h=hour();
+  if(place==='room'){
+    const v=room.touch(x,y,t);
+    if(v){const p={x:v.x,y:Math.min(v.y,L*.55),t};(h>19||h<5?shoots:birds).push(p);chime(.1)}
+    return;
+  }
   const home=homeAt(x,y);
   if(home>=0){const l=lamps[home];l.want=(l.want??l.k)>.5?0:1;knock();return}
   if(onBoat(x,y)){rings.push({x,y:L+(H-L)*.52,t});boat.to=clamp(boat.to+(boat.to>.55?-.16:.16),.12,.85);splash();return}
@@ -509,12 +535,12 @@ function touch(x,y){
   chime(.1);
 }
 let down=null;
-cv.onpointerdown=e=>{down={x:e.offsetX,y:e.offsetY,p:e.offsetX,moved:false,boat:onBoat(e.offsetX,e.offsetY)}};
+cv.onpointerdown=e=>{down={x:e.offsetX,y:e.offsetY,p:e.offsetX,moved:false,boat:place==="lake"&&onBoat(e.offsetX,e.offsetY)}};
 cv.onpointermove=e=>{
   if(!down)return;
   if(!down.moved&&Math.abs(e.offsetX-down.x)>8){down.moved=true;held=!down.boat;down.p=e.offsetX;cv.setPointerCapture(e.pointerId)}
   if(down.moved&&down.boat)boat.to=clamp(e.offsetX/W,.12,.85);
-  else if(down.moved){shift((e.offsetX-down.p)/W*12);down.p=e.offsetX}
+  else if(down.moved){shift((e.offsetX-down.p)/W*12);room.push(e.offsetX-down.p);down.p=e.offsetX}
 };
 cv.onpointerup=()=>{if(down&&!down.moved)touch(down.x,down.y);down=null;held=false};
 cv.onpointercancel=()=>{down=null;held=false};
@@ -523,6 +549,21 @@ cv.onkeydown=e=>{
   if(k){shift(k);e.preventDefault()}
   else if(e.key==='Enter'||e.key===' '){touch(W*.6,L+(H-L)*.5);e.preventDefault()}
 };
+room=makeRoom({g,css,mix,clamp,smooth,rnd,glow,sound:{chime,knock}});
+const PLACES={
+  lake:['部屋へ','空をなぞると時が動きます<br>水面、家、小舟、空にもさわれます','山あいの湖と集落の風景。左右キーで時を動かし、Enterで水面にふれます'],
+  room:['湖畔へ','横になぞると時が動きます<br>灯り、PC、椅子、猫、カーテンなどにさわれます','大きな窓のある部屋。本棚、配信用のPCデスク、コーヒーののったテーブルがあります。左右キーで時を動かし、Enterで椅子を回します']
+};
+function show(next){
+  if(!PLACES[next])return;
+  place=next;birds=[];shoots=[];
+  const [go,hint,says]=PLACES[place];$('move').textContent=go;$('hint').innerHTML=hint;cv.setAttribute('aria-label',says);
+}
+$('move').onclick=()=>{
+  const next=place==='lake'?'room':'lake';try{localStorage.setItem('chill-place',next)}catch{}
+  cv.style.opacity=0;setTimeout(()=>{show(next);cv.style.opacity=1},250);
+};
+try{show(localStorage.getItem('chill-place'))}catch{}
 const modes=[...document.querySelectorAll('[data-m]')];
 const paint=()=>modes.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===mode));
 modes.forEach(b=>b.onclick=()=>{
