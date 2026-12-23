@@ -1,6 +1,6 @@
 // オンラインなら最新を取り、オフラインなら保存した分で動かす
-const NAME = 'yamaai-chill-3';
-const FILES = ['./', 'room.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const NAME = 'yamaai-chill-4';
+const FILES = ['./', 'room.js', 'bgm.mp3', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

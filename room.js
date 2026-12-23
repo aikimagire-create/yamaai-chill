@@ -4,7 +4,7 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
   const TAU = Math.PI * 2, hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
   const WIN = {x: .36, y: .1, w: .555, h: .39};
   const SPINES = ['#e58fa3', '#8fc7b8', '#b7a3dc', '#eebf62', '#f7efe9', '#7f9fd0', '#d9776f', '#c9d8a8'].map(hex);
-  const state = {lamp: {k: 0, want: null}, pc: {k: 1, want: 1}, curtain: {k: 0, want: 0}, auto: null, cat: -99, cup: -99, book: null, spin: -99, hello: -99, face: {k: 0}, doze: {k: 0}, cam: 0, push: 0};
+  const state = {lamp: {k: 0, want: null}, pc: {k: 1, want: 1}, curtain: {k: 0, want: 0}, auto: null, cat: -99, cup: -99, book: null, spin: -99, hum: -99, notes: [], next: 0, doze: {k: 0}, cam: 0, push: 0, joy: 0};
   let W = 0, H = 0, amb = [1, 1, 1], cam = 0;
   const X = u => u * W, Y = v => v * H;
   const C = (c, a = 1, k = 1) => css((typeof c === 'string' ? hex(c) : c).map((v, i) => Math.min(255, v * amb[i] * k)), a);
@@ -238,26 +238,26 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
 
   function girl(s, x) {
     const hoodie = '#8fc7b8', deep = '#78b0a2', skin = '#f8d5c2', hair = '#7d5663', dark = '#684553', light = '#97707b';
-    const f = state.face.k, doze = state.doze.k, busy = (1 - f) * (1 - doze) * state.pc.k;
+    const doze = state.doze.k, busy = (1 - doze) * state.pc.k, joy = state.joy;
     const type = n => Math.max(0, Math.sin(s * 9 + n)) * Math.max(0, Math.sin(s * .9 + n * .3)) * .005 * busy;
     const breath = Math.sin(s * 1.3) * .0015;
     // 足もと
     for (const d of [-.036, .036]) {box(x + d - .013, .83, .026, .062, '#fffaf4', 3); shape('#e58fa3', () => g.ellipse(X(x + d), Y(.893), X(.021), Y(.0085), 0, 0, TAU))}
-    // キーボードとマウスへのびる腕。ふり向くと左手を振る
+    // キーボードとマウスへのびる腕
     const arm = (sx, sy, ex, ey, hx, hy) => {
       wire(deep, .041, () => {g.moveTo(X(sx), Y(sy)); g.quadraticCurveTo(X(ex), Y(ey), X(hx), Y(hy))});
       wire(hoodie, .035, () => {g.moveTo(X(sx), Y(sy)); g.quadraticCurveTo(X(ex), Y(ey), X(hx), Y(hy))});
       oval(hx, hy, .0165, .0165, skin);
     };
-    const wave = Math.sin(s * 9) * .014 * f, mouse = Math.sin(s * .7) * .006 * busy;
+    const mouse = Math.sin(s * .7) * .006 * busy;
     arm(x + .058, .69, x + .125, .74, x + .137 + mouse, .655);
-    arm(x - .058, .69, x - .135 - .01 * f, .745 - .025 * f, x - .098 - .024 * f + wave, .652 - type(0) - .075 * f);
+    arm(x - .058, .69, x - .135, .745, x - .098, .652 - type(0));
     // 肩とフード
     shape(hoodie, () => {g.moveTo(X(x - .085), Y(.79)); g.quadraticCurveTo(X(x - .095), Y(.675), X(x - .035), Y(.658 + breath)); g.lineTo(X(x + .035), Y(.658 + breath)); g.quadraticCurveTo(X(x + .095), Y(.675), X(x + .085), Y(.79)); g.closePath()}, 3);
     shape(deep, () => g.ellipse(X(x), Y(.668 + breath), X(.05), Y(.017), 0, 0, TAU));
     // 頭: 首を中心にかたむく
-    const nod = Math.sin(s * 1.7) * .02 * (1 - doze), sway = Math.sin(s * .42) * .045 * (1 - f);
-    g.save(); g.translate(X(x), Y(.655 + breath + .012 * doze)); g.rotate(sway + nod * .5 + .3 * doze + .07 * f); g.translate(0, nod * X(.05));
+    const nod = Math.sin(s * 1.7) * .02 * (1 - doze), sway = Math.sin(s * .42) * .045 * (1 - joy) + Math.sin(s * 3.2) * .1 * joy;
+    g.save(); g.translate(X(x), Y(.655 + breath + .012 * doze)); g.rotate(sway + nod * .5 + .3 * doze); g.translate(0, nod * X(.05));
     const u = X(.01), e = (cx, cy, rx, ry, color, a = 1) => {g.beginPath(); g.ellipse(cx * u, cy * u, rx * u, ry * u, 0, 0, TAU); g.fillStyle = C(color, a); g.fill()};
     const swing = Math.sin(s * 1.1) * .5;
     // 二つ結び
@@ -270,22 +270,8 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     skull(); g.fillStyle = C(hair); g.fill();
     g.save(); skull(); g.clip();
     // うしろ髪の分け目とつや
-    const slide = 13 * f;
-    g.strokeStyle = C(dark); g.lineWidth = .28 * u; for (const [a, b] of [[0, 0], [-1.6, -3.6], [1.6, 3.6]]) {g.beginPath(); g.moveTo((a * .4 + slide) * u, -12.5 * u); g.quadraticCurveTo((b * .9 + slide) * u, -7 * u, (b + slide) * u, 1 * u); g.stroke()}
-    g.strokeStyle = C(light); g.lineWidth = .75 * u; g.lineCap = 'round'; g.beginPath(); g.arc(slide * u, -5.4 * u, 5 * u, -2.3, -1.75); g.stroke(); g.beginPath(); g.arc(slide * u, -5.4 * u, 5 * u, -1.5, -1.3); g.stroke();
-    // 顔は横からすべり込むように現れて、ふり向いて見える
-    if (f > .02) {
-      const o = -13 * (1 - f);
-      g.save(); g.translate(o * u, 0);
-      e(0, -4.3, 5.3, 4.9, skin);
-      for (const d of [-1, 1]) {
-        e(d * 3.4, -2.9, 1.05, .6, '#f3a3a3', .75);
-        g.strokeStyle = C('#4a3340'); g.lineWidth = .5 * u; g.beginPath(); g.arc(d * 2.2 * u, -4 * u, .95 * u, Math.PI + .25, -.25); g.stroke();
-      }
-      g.lineWidth = .36 * u; g.beginPath(); g.arc(0, -2.7 * u, .85 * u, .3, Math.PI - .3); g.stroke();
-      g.fillStyle = C(hair); g.beginPath(); g.moveTo(-6.6 * u, -4 * u); g.quadraticCurveTo(-5.2 * u, -5.2 * u, -4.6 * u, -7 * u); g.quadraticCurveTo(-3.2 * u, -5.7 * u, -2 * u, -6.1 * u); g.quadraticCurveTo(-.6 * u, -6.3 * u, 0, -7.4 * u); g.quadraticCurveTo(1.4 * u, -5.6 * u, 3 * u, -6 * u); g.quadraticCurveTo(4.4 * u, -6.2 * u, 4.8 * u, -7 * u); g.quadraticCurveTo(5.4 * u, -5.2 * u, 6.6 * u, -4 * u); g.lineTo(7 * u, -14 * u); g.lineTo(-7 * u, -14 * u); g.fill();
-      g.restore();
-    }
+    g.strokeStyle = C(dark); g.lineWidth = .28 * u; for (const [a, b] of [[0, 0], [-1.6, -3.6], [1.6, 3.6]]) {g.beginPath(); g.moveTo(a * .4 * u, -12.5 * u); g.quadraticCurveTo(b * .9 * u, -7 * u, b * u, 1 * u); g.stroke()}
+    g.strokeStyle = C(light); g.lineWidth = .75 * u; g.lineCap = 'round'; g.beginPath(); g.arc(0, -5.4 * u, 5 * u, -2.3, -1.75); g.stroke(); g.beginPath(); g.arc(0, -5.4 * u, 5 * u, -1.5, -1.3); g.stroke();
     g.restore();
     // リボンとヘッドホン
     for (const d of [-1, 1]) {
@@ -294,6 +280,24 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     g.strokeStyle = C('#fffaf4'); g.lineWidth = 1.1 * u; g.beginPath(); g.ellipse(0, -6 * u, 6.7 * u, 7.1 * u, 0, Math.PI + .12, -.12); g.stroke();
     for (const d of [-1, 1]) {e(d * 6.6, -5.4, 1.35, 2.3, '#fffaf4'); e(d * 7.1, -5.4, .75, 1.5, '#e58fa3')}
     g.restore();
+    // ハミングの音符
+    state.notes = state.notes.filter(n => state.real - n.t < 4.2);
+    for (const n of state.notes) {
+      const k = (state.real - n.t) / 4.2; if (k <= 0) continue;
+      const q = X(.0135 + .004 * rnd(n.id)) * Math.min(1, k * 7), side = n.id % 2 ? 1 : -1;
+      g.save(); g.translate(X(x + side * (.07 + .07 * k + .03 * rnd(n.id + 5)) + Math.sin(k * 7 + n.id) * .014), Y(.575 - .2 * k)); g.rotate(Math.sin(k * 6 + n.id) * .22);
+      g.globalAlpha = Math.min(1, (1 - k) * 2.2);
+      const mark = (color, w) => {
+        g.fillStyle = g.strokeStyle = color; g.lineCap = g.lineJoin = 'round';
+        const head = hx => {g.beginPath(); g.ellipse(hx, 0, q * .62 + w, q * .46 + w, -.35, 0, TAU); g.fill()};
+        g.lineWidth = q * .26 + w * 2; g.beginPath(); head(0);
+        g.beginPath(); g.moveTo(q * .55, -q * .1); g.lineTo(q * .55, -q * 2.2);
+        if (n.id % 3) {g.quadraticCurveTo(q * .8, -q * 1.5, q * 1.45, -q * 1.15); g.stroke()}
+        else {g.lineTo(q * 2.25, -q * 2.55); g.lineTo(q * 2.25, -q * .45); g.stroke(); head(q * 1.7)}
+      };
+      mark('rgba(70,45,80,.55)', 1.3); mark(css([[255, 236, 170], [255, 190, 208], [178, 236, 216]][n.id % 3]), 0);
+      g.restore();
+    }
     // うたたね
     if (doze > .3) for (let i = 0; i < 3; i++) {
       const k = (s * .16 + i / 3) % 1; g.fillStyle = css([255, 255, 255], .75 * doze * Math.sin(Math.PI * k));
@@ -344,13 +348,15 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     }
   }
 
-  function draw({t, s, real, P, w, h, night, asleep, outside}) {
+  function draw({t, s, real, P, w, h, night, asleep, music, outside}) {
     W = w; H = h; state.t = t;
     const low = P[1], dusk = smooth(16, 18, t) * (1 - smooth(18.6, 20, t)) + .7 * smooth(4.5, 6, t) * (1 - smooth(7, 9, t));
     const auto = asleep ? 0 : t > 12 ? smooth(16.8, 18.6, t) * (1 - smooth(23.1, 23.9, t)) : 0;
     if (state.auto !== auto > .5) {state.auto = auto > .5; state.lamp.want = null}
     ease(state.lamp, state.lamp.want ?? auto); ease(state.pc, asleep ? 0 : state.pc.want); ease(state.curtain, state.curtain.want);
-    ease(state.face, !asleep && real - state.hello < 3.6 ? 1 : 0); state.doze.k += ((asleep ? 1 : 0) - state.doze.k) * .02;
+    state.real = real; state.joy += ((!asleep && real - state.hum < 4 ? 1 : 0) - state.joy) * .08;
+    if (asleep) state.notes = [];
+    else if (music && state.pc.want && real > state.next) {if (state.next) sing(real, 2); state.next = real + 13 + 6 * rnd(Math.floor(real))} state.doze.k += ((asleep ? 1 : 0) - state.doze.k) * .02;
     state.push *= .94; state.cam += (state.push - state.cam) * .12;
     cam = Math.sin(s * .16) * 1.6 + state.cam;
     const lamp = state.lamp.k;
@@ -370,12 +376,14 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     g.restore();
   }
 
+  let count = 0;
+  const sing = (real, n) => {for (let i = 0; i < n && state.notes.length < 16; i++) state.notes.push({t: real + i * .42, id: count++})};
   const inside = (x, y, a, b, c, d) => x > a && x < c && y > b && y < d;
   // さわった場所の仕掛けを動かす。窓の外なら景色側の座標を返す
   function touch(px, py, real) {
     const x = px / W, y = py / H;
     if (inside(x, y, .19, .81, .36, .94)) {state.cup = real; sound.chime(.1)}
-    else if (inside(x, y, .54, .52, .73, .71)) {state.hello = real; sound.chime(.1)}
+    else if (inside(x, y, .54, .52, .73, .71)) {state.hum = real; sing(real, 6); sound.hum()}
     else if (inside(x, y, .52, .71, .76, .93)) {state.spin = real; sound.knock()}
     else if (inside(x, y, .625, .43, .875, .62) || inside(x, y, .85, .69, .97, .84)) {state.pc.want = 1 - state.pc.want; sound.knock()}
     else if (state.curtain.k < .6 && inside(x, y, .43, .41, .57, .53)) {state.cat = real; sound.chime(.07)}

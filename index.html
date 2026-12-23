@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>やまあいチルタイマー</title>
-<meta name="claude:search" content="スマホ向けの小さな癒しウィジェット。山あいの湖と集落の一日が、朝から夜へゆっくりめぐる。数字もアラームもないチルタイマー。空をなぞると時が動き、水面・家・小舟・空にさわると魚や灯りや鳥が応える。もう一つの場所は、大きな窓と配信用のPCデスク、本棚、コーヒーのある書割風の部屋で、女の子が作業している。水音、焚き火、虫の声、雨、風、鈴を好みに混ぜられ、音と光がゆっくり消えるおやすみモードもある。ambient chill widget, relaxing lake scene.">
+<meta name="claude:search" content="スマホ向けの小さな癒しウィジェット。山あいの湖と集落の一日が、朝から夜へゆっくりめぐる。数字もアラームもないチルタイマー。空をなぞると時が動き、水面・家・小舟・空にさわると魚や灯りや鳥が応える。もう一つの場所は、大きな窓と配信用のPCデスク、本棚、コーヒーのある書割風の部屋で、女の子が作業している。ローファイ風BGM、水音、焚き火、虫の声、雨、風、鈴を好みに混ぜられ、音と光がゆっくり消えるおやすみモードもある。ambient chill widget, relaxing lake scene.">
 <meta name="theme-color" content="#2b2c4c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -297,7 +297,7 @@ function draw(t,s,real){
   const night=t>12?smooth(18.2,20.5,t):1-smooth(4.3,6,t);
   o.setTransform(dpr,0,0,dpr,0,0);upper(o,t,s,P);
   g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;
-  if(place==='room')room.draw({t,s,real,P,w:W,h:H,night,asleep:!!sleep,outside:v=>{
+  if(place==='room')room.draw({t,s,real,P,w:W,h:H,night,asleep:!!sleep,music:on&&vol.bgm>0,outside:v=>{
     g.save();g.translate(v.x,v.y);g.scale(v.k,v.k);
     g.drawImage(off,0,0,W,L);
     const q=g.createLinearGradient(0,L,0,L*1.15);q.addColorStop(0,css(mix(low,near,.35)));q.addColorStop(1,css(mix(top,near,.4)));
@@ -366,7 +366,7 @@ function lake(t,s,real,P,night){
 // 音: すべてその場で合成し、ループで流す
 let ac=null,master=null,dusk=null,bell=0,on=false;
 const NOTES=[523.25,587.33,659.25,783.99,880,1046.5];
-const TRACKS=[['water','水音',70],['fire','焚き火',0],['bug','虫の声',0],['rain','雨',0],['wind','風',0],['bell','鈴',50]];
+const TRACKS=[['bgm','BGM',60],['water','水音',70],['fire','焚き火',0],['bug','虫の声',0],['rain','雨',0],['wind','風',0],['bell','鈴',50]];
 const vol=Object.fromEntries(TRACKS.map(([k,,v])=>[k,v])),chan={};
 try{const m=JSON.parse(localStorage.getItem('chill-mix'));for(const k in vol)if(Number.isFinite(m?.[k]))vol[k]=clamp(m[k],0,100)}catch{}
 const level=k=>(vol[k]/100)**1.6;
@@ -403,6 +403,11 @@ const RECIPES={
 };
 function build(k){
   const out=chan[k]=ac.createGain();out.gain.value=0;out.connect(master);
+  if(k==='bgm')fetch('bgm.mp3').then(r=>{if(!r.ok)throw r;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(buf=>{
+    // ファイルは1周＋1秒。前後の余白を避けて、ちょうど1周ぶんを繰り返す。音程はテープのようにわずかにゆれる
+    const s=ac.createBufferSource(),l=ac.createOscillator(),a=ac.createGain(),v=ac.createGain();
+    s.buffer=buf;s.loop=true;s.loopStart=.4;s.loopEnd=.4+16*4*60/74;l.frequency.value=.31;a.gain.value=.0022;v.gain.value=.75;l.connect(a).connect(s.playbackRate);s.connect(v).connect(out);s.start();l.start();
+  }).catch(()=>{delete chan.bgm});
   for(const [fill,sec,[type,f,Q,v,rate,speed,sway,sweep]] of RECIPES[k]||[]){
     const s=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();
     s.buffer=loopOf(sec,fill);s.loop=true;s.playbackRate.value=rate;q.type=type;q.frequency.value=f;q.Q.value=Q;a.gain.value=v;
@@ -435,6 +440,17 @@ function chime(v=.13){
   const f=NOTES[Math.floor(Math.random()*NOTES.length)];tone([[f,v,4],[f*2.76,v*.22,1.6]],chan.bell);
 }
 const knock=()=>{if(on)tone([[196,.1,.25],[392,.04,.12]],master)};
+function hum(){   // 鼻歌: BGMと同じ調の短いひとふし
+  if(!on)return;
+  const tune=[[76,79,76,74,72],[72,74,76,79,76],[79,76,74,72,69]][Math.floor(Math.random()*3)];let t=ac.currentTime+.05;
+  const f=ac.createBiquadFilter(),out=ac.createGain();f.type='lowpass';f.frequency.value=950;f.Q.value=1.5;out.gain.value=.17;f.connect(out).connect(master);
+  tune.forEach((n,i)=>{
+    const len=i===4?1.1:.42,w=ac.createOscillator(),a=ac.createGain(),l=ac.createOscillator(),d=ac.createGain(),hz=440*2**((n-69)/12);
+    w.type='triangle';w.frequency.setValueAtTime(hz*.97,t);w.frequency.exponentialRampToValueAtTime(hz,t+.08);l.frequency.value=5.2;d.gain.value=hz*.007;l.connect(d).connect(w.frequency);
+    a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(1,t+.09);a.gain.setValueAtTime(1,t+len*.6);a.gain.linearRampToValueAtTime(0,t+len+.06);
+    w.connect(a).connect(f);w.start(t);l.start(t);w.stop(t+len+.1);l.stop(t+len+.1);t+=len;
+  });
+}
 function splash(late=0){
   if(!on)return;
   const t=ac.currentTime+late,n=Math.floor(ac.sampleRate*.5),buf=ac.createBuffer(1,n,ac.sampleRate),s=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain();
@@ -549,7 +565,7 @@ cv.onkeydown=e=>{
   if(k){shift(k);e.preventDefault()}
   else if(e.key==='Enter'||e.key===' '){touch(W*.6,L+(H-L)*.5);e.preventDefault()}
 };
-room=makeRoom({g,css,mix,clamp,smooth,rnd,glow,sound:{chime,knock}});
+room=makeRoom({g,css,mix,clamp,smooth,rnd,glow,sound:{chime,knock,hum}});
 const PLACES={
   lake:['部屋へ','空をなぞると時が動きます<br>水面、家、小舟、空にもさわれます','山あいの湖と集落の風景。左右キーで時を動かし、Enterで水面にふれます'],
   room:['湖畔へ','横になぞると時が動きます<br>女の子、灯り、PC、猫、カーテンなどにさわれます','大きな窓のある部屋で、女の子が配信用のPCデスクに向かっています。本棚と、コーヒーののったテーブルがあります。左右キーで時を動かし、Enterで椅子をゆらします']
