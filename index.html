@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>やまあいチルタイマー</title>
-<meta name="claude:search" content="スマホ向けの小さな癒しウィジェット。山あいの湖と集落の一日が、朝から夜へゆっくりめぐる。数字もアラームもないチルタイマー。空をなぞると時が動き、水面・家・小舟・空にさわると魚や灯りや鳥が応える。もう一つの場所は、大きな窓と配信用のPCデスク、本棚、コーヒーのある書割風の部屋。水音、焚き火、虫の声、雨、風、鈴を好みに混ぜられ、音と光がゆっくり消えるおやすみモードもある。ambient chill widget, relaxing lake scene.">
+<meta name="claude:search" content="スマホ向けの小さな癒しウィジェット。山あいの湖と集落の一日が、朝から夜へゆっくりめぐる。数字もアラームもないチルタイマー。空をなぞると時が動き、水面・家・小舟・空にさわると魚や灯りや鳥が応える。もう一つの場所は、大きな窓と配信用のPCデスク、本棚、コーヒーのある書割風の部屋で、女の子が作業している。水音、焚き火、虫の声、雨、風、鈴を好みに混ぜられ、音と光がゆっくり消えるおやすみモードもある。ambient chill widget, relaxing lake scene.">
 <meta name="theme-color" content="#2b2c4c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -552,7 +552,7 @@ cv.onkeydown=e=>{
 room=makeRoom({g,css,mix,clamp,smooth,rnd,glow,sound:{chime,knock}});
 const PLACES={
   lake:['部屋へ','空をなぞると時が動きます<br>水面、家、小舟、空にもさわれます','山あいの湖と集落の風景。左右キーで時を動かし、Enterで水面にふれます'],
-  room:['湖畔へ','横になぞると時が動きます<br>灯り、PC、椅子、猫、カーテンなどにさわれます','大きな窓のある部屋。本棚、配信用のPCデスク、コーヒーののったテーブルがあります。左右キーで時を動かし、Enterで椅子を回します']
+  room:['湖畔へ','横になぞると時が動きます<br>女の子、灯り、PC、猫、カーテンなどにさわれます','大きな窓のある部屋で、女の子が配信用のPCデスクに向かっています。本棚と、コーヒーののったテーブルがあります。左右キーで時を動かし、Enterで椅子をゆらします']
 };
 function show(next){
   if(!PLACES[next])return;

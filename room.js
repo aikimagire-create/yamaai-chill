@@ -4,7 +4,7 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
   const TAU = Math.PI * 2, hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
   const WIN = {x: .36, y: .1, w: .555, h: .39};
   const SPINES = ['#e58fa3', '#8fc7b8', '#b7a3dc', '#eebf62', '#f7efe9', '#7f9fd0', '#d9776f', '#c9d8a8'].map(hex);
-  const state = {lamp: {k: 0, want: null}, pc: {k: 1, want: 1}, curtain: {k: 0, want: 0}, auto: null, cat: -99, cup: -99, book: null, spin: -99, cam: 0, push: 0};
+  const state = {lamp: {k: 0, want: null}, pc: {k: 1, want: 1}, curtain: {k: 0, want: 0}, auto: null, cat: -99, cup: -99, book: null, spin: -99, hello: -99, face: {k: 0}, doze: {k: 0}, cam: 0, push: 0};
   let W = 0, H = 0, amb = [1, 1, 1], cam = 0;
   const X = u => u * W, Y = v => v * H;
   const C = (c, a = 1, k = 1) => css((typeof c === 'string' ? hex(c) : c).map((v, i) => Math.min(255, v * amb[i] * k)), a);
@@ -201,6 +201,7 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     if (pc > .05) glow(g, X(.92), Y(.53), X(.15), [255, 236, 214], .4 * pc * (.35 + .65 * night));
     g.lineWidth = X(.016); g.strokeStyle = css(mix(hex('#efe3e0').map((v, i) => v * amb[i]), [255, 248, 236], pc)); g.beginPath(); g.arc(X(.92), Y(.53), X(.045), 0, TAU); g.stroke();
     // モニター
+    g.save(); g.translate(X(.03), 0);
     box(.708, .605, .024, .055, '#5b4760'); cut(.68, .656, .08, .008, '#5b4760', 2, 1);
     if (pc > .05) glow(g, X(.72), Y(.53), X(.26), [170, 150, 255], .34 * pc * (.3 + .7 * night));
     cut(.598, .452, .244, .158, '#3a3045', 5, 4);
@@ -223,9 +224,7 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     for (let i = 0; i < 26; i++) {const v = .03 + .11 * Math.abs(Math.sin(s * 2.1 + i * .9) * Math.sin(s * 1.3 + i * .37)); px(.03 + i * .0365, .94 - v, .022, v, css(mix([255, 150, 190], [140, 200, 255], i / 25)), 1)}
     g.globalAlpha = 1; g.restore();
     cut(.707, .438, .026, .014, '#3a3045', 2, 0); if (pc > .5) {g.fillStyle = '#7cf0b0'; g.beginPath(); g.arc(X(.72), Y(.445), 1.2, 0, TAU); g.fill()}
-    // ヘッドホン
-    wire('#5b4760', .006, () => {g.moveTo(X(.865), Y(.662)); g.lineTo(X(.865), Y(.6))});
-    wire('#e58fa3', .009, () => g.arc(X(.865), Y(.618), X(.024), Math.PI, 0)); cut(.832, .612, .014, .03, '#e58fa3', 3, 1); cut(.883, .612, .014, .03, '#e58fa3', 3, 1);
+    g.restore();
     // マイクとアーム
     wire('#5b4760', .008, () => {g.moveTo(X(.507), Y(.662)); g.lineTo(X(.497), Y(.555)); g.lineTo(X(.553), Y(.52))});
     for (const [x, y] of [[.497, .555], [.507, .66]]) oval(x, y, .008, .008, '#e58fa3');
@@ -233,23 +232,90 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     g.strokeStyle = C('#b7a3dc'); g.lineWidth = 1; for (const d of [-.03, -.018, -.006]) {g.beginPath(); g.moveTo(-X(.015), X(d)); g.lineTo(X(.015), X(d)); g.stroke()} g.restore();
     // 天板と小物
     cut(.468, .662, .53, .024, '#f7efe9', 3, 4); box(.468, .679, .53, .007, '#dcc7bd', 2);
-    cut(.535, .651, .085, .011, '#fffaf4', 2, 1);
-    for (let i = 0; i < 8; i++) box(.54 + i * .0098, .6535, .0075, .004, [mix([255, 150, 200], [140, 210, 255], .5 + .5 * Math.sin(s + i * .7))][0], 0, .4 + .6 * pc);
+    cut(.522, .651, .085, .011, '#fffaf4', 2, 1); shape('#f4b6c2', () => g.ellipse(X(.782), Y(.659), X(.013), Y(.006), 0, 0, TAU), 1);
+    for (let i = 0; i < 8; i++) box(.527 + i * .0098, .6535, .0075, .004, [mix([255, 150, 200], [140, 210, 255], .5 + .5 * Math.sin(s + i * .7))][0], 0, .4 + .6 * pc);
   }
 
-  function chair(real) {
-    const k = clamp((real - state.spin) / 2.6), turn = Math.cos(TAU * 2 * (1 - (1 - k) ** 3)), sx = Math.sign(turn || 1) * Math.max(.16, Math.abs(turn)), x = .69;
+  function girl(s, x) {
+    const hoodie = '#8fc7b8', deep = '#78b0a2', skin = '#f8d5c2', hair = '#7d5663', dark = '#684553', light = '#97707b';
+    const f = state.face.k, doze = state.doze.k, busy = (1 - f) * (1 - doze) * state.pc.k;
+    const type = n => Math.max(0, Math.sin(s * 9 + n)) * Math.max(0, Math.sin(s * .9 + n * .3)) * .005 * busy;
+    const breath = Math.sin(s * 1.3) * .0015;
+    // 足もと
+    for (const d of [-.036, .036]) {box(x + d - .013, .83, .026, .062, '#fffaf4', 3); shape('#e58fa3', () => g.ellipse(X(x + d), Y(.893), X(.021), Y(.0085), 0, 0, TAU))}
+    // キーボードとマウスへのびる腕。ふり向くと左手を振る
+    const arm = (sx, sy, ex, ey, hx, hy) => {
+      wire(deep, .041, () => {g.moveTo(X(sx), Y(sy)); g.quadraticCurveTo(X(ex), Y(ey), X(hx), Y(hy))});
+      wire(hoodie, .035, () => {g.moveTo(X(sx), Y(sy)); g.quadraticCurveTo(X(ex), Y(ey), X(hx), Y(hy))});
+      oval(hx, hy, .0165, .0165, skin);
+    };
+    const wave = Math.sin(s * 9) * .014 * f, mouse = Math.sin(s * .7) * .006 * busy;
+    arm(x + .058, .69, x + .125, .74, x + .137 + mouse, .655);
+    arm(x - .058, .69, x - .135 - .01 * f, .745 - .025 * f, x - .098 - .024 * f + wave, .652 - type(0) - .075 * f);
+    // 肩とフード
+    shape(hoodie, () => {g.moveTo(X(x - .085), Y(.79)); g.quadraticCurveTo(X(x - .095), Y(.675), X(x - .035), Y(.658 + breath)); g.lineTo(X(x + .035), Y(.658 + breath)); g.quadraticCurveTo(X(x + .095), Y(.675), X(x + .085), Y(.79)); g.closePath()}, 3);
+    shape(deep, () => g.ellipse(X(x), Y(.668 + breath), X(.05), Y(.017), 0, 0, TAU));
+    // 頭: 首を中心にかたむく
+    const nod = Math.sin(s * 1.7) * .02 * (1 - doze), sway = Math.sin(s * .42) * .045 * (1 - f);
+    g.save(); g.translate(X(x), Y(.655 + breath + .012 * doze)); g.rotate(sway + nod * .5 + .3 * doze + .07 * f); g.translate(0, nod * X(.05));
+    const u = X(.01), e = (cx, cy, rx, ry, color, a = 1) => {g.beginPath(); g.ellipse(cx * u, cy * u, rx * u, ry * u, 0, 0, TAU); g.fillStyle = C(color, a); g.fill()};
+    const swing = Math.sin(s * 1.1) * .5;
+    // 二つ結び
+    for (const d of [-1, 1]) {
+      g.beginPath(); g.moveTo(d * 5 * u, -4.4 * u); g.bezierCurveTo(d * 10.5 * u, -5 * u, (d * 10.6 + swing) * u, 1 * u, (d * 8 + swing) * u, 4.8 * u); g.bezierCurveTo((d * 7.6 + swing * .5) * u, 1.5 * u, d * 5.6 * u, 0, d * 5 * u, -4.4 * u);
+      g.fillStyle = C(d < 0 ? hair : dark); g.fill();
+    }
+    const skull = () => {g.beginPath(); g.moveTo(-6.4 * u, -5.5 * u); g.bezierCurveTo(-6.6 * u, -15 * u, 6.6 * u, -15 * u, 6.4 * u, -5.5 * u); g.bezierCurveTo(6.3 * u, 1.2 * u, -6.3 * u, 1.2 * u, -6.4 * u, -5.5 * u); g.closePath()};
+    g.save(); g.translate(2.5, 2); skull(); g.fillStyle = 'rgba(30,16,40,.2)'; g.fill(); g.restore();
+    skull(); g.fillStyle = C(hair); g.fill();
+    g.save(); skull(); g.clip();
+    // うしろ髪の分け目とつや
+    const slide = 13 * f;
+    g.strokeStyle = C(dark); g.lineWidth = .28 * u; for (const [a, b] of [[0, 0], [-1.6, -3.6], [1.6, 3.6]]) {g.beginPath(); g.moveTo((a * .4 + slide) * u, -12.5 * u); g.quadraticCurveTo((b * .9 + slide) * u, -7 * u, (b + slide) * u, 1 * u); g.stroke()}
+    g.strokeStyle = C(light); g.lineWidth = .75 * u; g.lineCap = 'round'; g.beginPath(); g.arc(slide * u, -5.4 * u, 5 * u, -2.3, -1.75); g.stroke(); g.beginPath(); g.arc(slide * u, -5.4 * u, 5 * u, -1.5, -1.3); g.stroke();
+    // 顔は横からすべり込むように現れて、ふり向いて見える
+    if (f > .02) {
+      const o = -13 * (1 - f);
+      g.save(); g.translate(o * u, 0);
+      e(0, -4.3, 5.3, 4.9, skin);
+      for (const d of [-1, 1]) {
+        e(d * 3.4, -2.9, 1.05, .6, '#f3a3a3', .75);
+        g.strokeStyle = C('#4a3340'); g.lineWidth = .5 * u; g.beginPath(); g.arc(d * 2.2 * u, -4 * u, .95 * u, Math.PI + .25, -.25); g.stroke();
+      }
+      g.lineWidth = .36 * u; g.beginPath(); g.arc(0, -2.7 * u, .85 * u, .3, Math.PI - .3); g.stroke();
+      g.fillStyle = C(hair); g.beginPath(); g.moveTo(-6.6 * u, -4 * u); g.quadraticCurveTo(-5.2 * u, -5.2 * u, -4.6 * u, -7 * u); g.quadraticCurveTo(-3.2 * u, -5.7 * u, -2 * u, -6.1 * u); g.quadraticCurveTo(-.6 * u, -6.3 * u, 0, -7.4 * u); g.quadraticCurveTo(1.4 * u, -5.6 * u, 3 * u, -6 * u); g.quadraticCurveTo(4.4 * u, -6.2 * u, 4.8 * u, -7 * u); g.quadraticCurveTo(5.4 * u, -5.2 * u, 6.6 * u, -4 * u); g.lineTo(7 * u, -14 * u); g.lineTo(-7 * u, -14 * u); g.fill();
+      g.restore();
+    }
+    g.restore();
+    // リボンとヘッドホン
+    for (const d of [-1, 1]) {
+      g.fillStyle = C('#f4b6c2'); g.beginPath(); g.moveTo(d * 6.4 * u, -2.6 * u); g.lineTo(d * 8.6 * u, -4 * u); g.lineTo(d * 8.4 * u, -1.2 * u); g.closePath(); g.fill();
+    }
+    g.strokeStyle = C('#fffaf4'); g.lineWidth = 1.1 * u; g.beginPath(); g.ellipse(0, -6 * u, 6.7 * u, 7.1 * u, 0, Math.PI + .12, -.12); g.stroke();
+    for (const d of [-1, 1]) {e(d * 6.6, -5.4, 1.35, 2.3, '#fffaf4'); e(d * 7.1, -5.4, .75, 1.5, '#e58fa3')}
+    g.restore();
+    // うたたね
+    if (doze > .3) for (let i = 0; i < 3; i++) {
+      const k = (s * .16 + i / 3) % 1; g.fillStyle = css([255, 255, 255], .75 * doze * Math.sin(Math.PI * k));
+      g.font = `${Math.round(X(.022 + .016 * k))}px "Zen Maru Gothic",sans-serif`; g.fillText('z', X(x + .075 + .035 * k + Math.sin(k * 6) * .006), Y(.56 - .075 * k));
+    }
+  }
+
+  function chair(s, real) {
+    const k = clamp((real - state.spin) / 2.4), swing = Math.sin(k * TAU * 2) * (1 - k), x = .64;
     g.fillStyle = 'rgba(30,16,40,.18)'; g.beginPath(); g.ellipse(X(x), Y(.918), X(.115), Y(.016), 0, 0, TAU); g.fill();
     wire('#5b4760', .014, () => {for (const d of [-.09, -.045, .045, .09]) {g.moveTo(X(x), Y(.885)); g.lineTo(X(x + d), Y(.912))}});
     for (const d of [-.09, -.045, .045, .09]) oval(x + d, .918, .01, .01, '#3a3045');
     box(x - .008, .84, .016, .05, '#5b4760');
-    g.save(); g.translate(X(x), 0); g.scale(sx, 1); g.translate(-X(x), 0);
+    // 椅子ごと左右にゆれる
+    g.save(); g.translate(X(x), Y(.86)); g.rotate(swing * .035); g.scale(1 - Math.abs(swing) * .1, 1); g.translate(-X(x), -Y(.86));
+    girl(s, x);
     cut(x - .1, .826, .2, .026, '#f4b6c2', 8, 3);
-    for (const d of [-.118, .1]) {box(d + x + .004, .765, .01, .07, '#5b4760'); cut(d + x, .757, .018, .014, '#5b4760', 3, 1)}
-    for (const d of [-1, 1]) shape('#f4b6c2', pts([[x + d * .072, .652], [x + d * .062, .618], [x + d * .026, .645]]), 2);
-    shape('#f4b6c2', () => {g.moveTo(X(x - .07), Y(.66)); g.quadraticCurveTo(X(x), Y(.628), X(x + .07), Y(.66)); g.quadraticCurveTo(X(x + .108), Y(.74), X(x + .082), Y(.822)); g.quadraticCurveTo(X(x), Y(.838), X(x - .082), Y(.822)); g.quadraticCurveTo(X(x - .108), Y(.74), X(x - .07), Y(.66)); g.closePath()}, 4);
-    for (const d of [-1, 1]) shape('#fffaf4', () => {g.moveTo(X(x + d * .05), Y(.655)); g.quadraticCurveTo(X(x + d * .08), Y(.74), X(x + d * .058), Y(.823)); g.lineTo(X(x + d * .042), Y(.826)); g.quadraticCurveTo(X(x + d * .062), Y(.74), X(x + d * .034), Y(.65)); g.closePath()});
-    cut(x - .034, .672, .068, .03, '#fffaf4', 5, 1);
+    for (const d of [-.118, .1]) {box(d + x + .004, .775, .01, .06, '#5b4760'); cut(d + x, .767, .018, .014, '#5b4760', 3, 1)}
+    for (const d of [-1, 1]) shape('#f4b6c2', pts([[x + d * .074, .715], [x + d * .07, .68], [x + d * .034, .703]]), 2);
+    shape('#f4b6c2', () => {g.moveTo(X(x - .072), Y(.715)); g.quadraticCurveTo(X(x), Y(.69), X(x + .072), Y(.715)); g.quadraticCurveTo(X(x + .104), Y(.77), X(x + .082), Y(.826)); g.quadraticCurveTo(X(x), Y(.84), X(x - .082), Y(.826)); g.quadraticCurveTo(X(x - .104), Y(.77), X(x - .072), Y(.715)); g.closePath()}, 4);
+    for (const d of [-1, 1]) shape('#fffaf4', () => {g.moveTo(X(x + d * .052), Y(.71)); g.quadraticCurveTo(X(x + d * .078), Y(.77), X(x + d * .058), Y(.828)); g.lineTo(X(x + d * .042), Y(.83)); g.quadraticCurveTo(X(x + d * .06), Y(.77), X(x + d * .036), Y(.706)); g.closePath()});
+    cut(x - .034, .73, .068, .026, '#fffaf4', 5, 1);
     g.restore();
   }
 
@@ -284,6 +350,7 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     const auto = asleep ? 0 : t > 12 ? smooth(16.8, 18.6, t) * (1 - smooth(23.1, 23.9, t)) : 0;
     if (state.auto !== auto > .5) {state.auto = auto > .5; state.lamp.want = null}
     ease(state.lamp, state.lamp.want ?? auto); ease(state.pc, asleep ? 0 : state.pc.want); ease(state.curtain, state.curtain.want);
+    ease(state.face, !asleep && real - state.hello < 3.6 ? 1 : 0); state.doze.k += ((asleep ? 1 : 0) - state.doze.k) * .02;
     state.push *= .94; state.cam += (state.push - state.cam) * .12;
     cam = Math.sin(s * .16) * 1.6 + state.cam;
     const lamp = state.lamp.k;
@@ -298,7 +365,7 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
     layer(1, () => {cat(s, real); curtains(s); garland(s, lamp)});
     layer(1.7, () => shelf(real));
     layer(2.2, () => {lampShade(lamp); desk(s, real, P, night)});
-    layer(3.2, () => chair(real));
+    layer(3.2, () => chair(s, real));
     layer(5, () => table(s, real, night, lamp));
     g.restore();
   }
@@ -308,8 +375,9 @@ function makeRoom({g, css, mix, clamp, smooth, rnd, glow, sound}) {
   function touch(px, py, real) {
     const x = px / W, y = py / H;
     if (inside(x, y, .19, .81, .36, .94)) {state.cup = real; sound.chime(.1)}
-    else if (inside(x, y, .59, .62, .79, .93)) {state.spin = real; sound.knock()}
-    else if (inside(x, y, .59, .43, .85, .62) || inside(x, y, .85, .69, .97, .84)) {state.pc.want = 1 - state.pc.want; sound.knock()}
+    else if (inside(x, y, .54, .52, .73, .71)) {state.hello = real; sound.chime(.1)}
+    else if (inside(x, y, .52, .71, .76, .93)) {state.spin = real; sound.knock()}
+    else if (inside(x, y, .625, .43, .875, .62) || inside(x, y, .85, .69, .97, .84)) {state.pc.want = 1 - state.pc.want; sound.knock()}
     else if (state.curtain.k < .6 && inside(x, y, .43, .41, .57, .53)) {state.cat = real; sound.chime(.07)}
     else if (inside(x, y, .235, 0, .365, .235) || y < .06) {state.lamp.want = state.lamp.k > .5 ? 0 : 1; sound.knock()}
     else if (inside(x, y, .01, .25, .265, .82)) {
