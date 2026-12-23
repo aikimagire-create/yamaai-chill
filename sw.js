@@ -1,5 +1,5 @@
 // オンラインなら最新を取り、オフラインなら保存した分で動かす
-const NAME = 'yamaai-chill-4';
+const NAME = 'yamaai-chill-5';
 const FILES = ['./', 'room.js', 'bgm.mp3', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
